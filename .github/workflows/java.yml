@@ -14,5 +14,6 @@ jobs:
       - run: javac -d out */*/*.java
       - run: java -cp out Part1_Drone.DroneNavigationApp 50
       - run: java -cp out Part2_Threads.Problem2App 100000 | tee result.txt
-      - run: grep -q "Verification: PASSED" result.txt
+      - run: |
+          grep -q "Verification: PASSED" result.txt
       - run: java -cp out Part3_RoboticArm.RoboticArmSimulation 1
