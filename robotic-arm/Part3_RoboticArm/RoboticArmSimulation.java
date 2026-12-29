@@ -31,13 +31,14 @@ public class RoboticArmSimulation {
      for (int i = 1; i <= runs; i++) {
          System.out.println("--- Run " + i + " ---");
 
-         // Each run gets a new motor so the state starts clean.
-         MotorController motor = new MotorController(mode);
+         // Each run gets a new processor and motor so the state starts clean.
+         Cpu cpu = new Cpu();
+         MotorController motor = new MotorController(mode, cpu);
 
          // I create the three real-time tasks.
-         LoggerTask logger = new LoggerTask(motor, mode);
+         LoggerTask logger = new LoggerTask(motor);
          SafetyMonitorTask safety = new SafetyMonitorTask(motor);
-         MotionPlannerTask planner = new MotionPlannerTask(motor, mode);
+         MotionPlannerTask planner = new MotionPlannerTask(motor, cpu);
 
          // Logger starts first so the low priority thread gets the motor.
          logger.start();
@@ -82,7 +83,7 @@ public class RoboticArmSimulation {
      System.out.print(label + ": ");
 
      for (int i = 0; i < value / 20; i++) {
-         System.out.print("DB");
+         System.out.print("#");
      }
 
      System.out.println(" " + value + " ms");

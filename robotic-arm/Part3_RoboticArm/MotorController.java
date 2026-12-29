@@ -2,32 +2,45 @@ package Part3_RoboticArm;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
 // This class is the shared resource used by all three threads.
 public class MotorController {
     private boolean inUse = false;
     private Thread owner = null;
     private int originalPriority = Thread.NORM_PRIORITY;
-    private Mode mode;
+    private final Mode mode;
+    private final Cpu cpu;
+
+    // Tasks waiting for the motor. The one with the highest priority gets it next.
+    private final List<Thread> waiting = new ArrayList<Thread>();
 
     // I use this format so the timestamps look readable in the console.
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
 
-    public MotorController(Mode mode) {
+    public MotorController(Mode mode, Cpu cpu) {
         this.mode = mode;
+        this.cpu = cpu;
     }
 
     // This method lets a thread enter the critical section.
     public synchronized long enter(String taskName, boolean isHighPriority) throws InterruptedException {
         long startWaiting = System.currentTimeMillis();
 
+        Thread me = Thread.currentThread();
+        waiting.add(me);
+
         // If another thread is using the motor, this thread must wait.
-        while (inUse) {
-            print(taskName + " is BLOCKED. MotorController is currently used by " + owner.getName());
+        while (inUse || nextInLine() != me) {
+            if (inUse) {
+                print(taskName + " is BLOCKED. MotorController is currently used by " + owner.getName());
+            }
 
             // In inheritance mode, the lower-priority owner temporarily gets high priority.
-            if (mode == Mode.INHERITANCE && isHighPriority && owner.getPriority() < Thread.MAX_PRIORITY) {
+            if (inUse && mode == Mode.INHERITANCE && isHighPriority
+                    && owner.getPriority() < Thread.MAX_PRIORITY) {
                 print("Priority inheritance applied to " + owner.getName());
                 owner.setPriority(Thread.MAX_PRIORITY);
             }
@@ -37,8 +50,9 @@ public class MotorController {
         }
 
         // Now this thread owns the motor.
+        waiting.remove(me);
         inUse = true;
-        owner = Thread.currentThread();
+        owner = me;
         originalPriority = owner.getPriority();
 
         // In ceiling mode, any thread entering the motor gets the ceiling priority.
@@ -74,7 +88,18 @@ public class MotorController {
     // This simulates time spent using the robotic arm motor.
     public void useMotor(String taskName, int timeMs) throws InterruptedException {
         print(taskName + " is using the robotic arm motor");
-        Thread.sleep(timeMs);
+        cpu.work(timeMs);
+    }
+
+    // This finds the most urgent task that is waiting for the motor.
+    private Thread nextInLine() {
+        Thread best = null;
+        for (Thread task : waiting) {
+            if (best == null || task.getPriority() > best.getPriority()) {
+                best = task;
+            }
+        }
+        return best;
     }
 
     // This prints messages with normal readable timestamps.
